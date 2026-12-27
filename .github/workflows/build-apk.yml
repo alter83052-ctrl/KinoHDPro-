@@ -31,8 +31,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Extract project
-        run: unzip -q KinoHDProPlus-project-v1.1.2.zip
+      - name: Decode and extract project
+        run: |
+          base64 -d KinoHDProPlus-project-v1.1.2.zip > project.zip
+          unzip -q project.zip
       - name: Build debug APK
         run: gradle -p KinoHDProPlus-v1.1 assembleDebug
       - name: Upload APK
