@@ -31,25 +31,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Inspect project archive
-        run: |
-          ls -lah
-          file KinoHDProPlus-project-v1.1.2.zip
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("KinoHDProPlus-project-v1.1.2.zip")
-          data = p.read_bytes()
-          print("Archive bytes:", len(data))
-          print("Header:", data[:16])
-          print("Tail:", data[-24:])
-          PY
-      - name: Extract project
-        run: |
-          unzip -t KinoHDProPlus-project-v1.1.2.zip
-          unzip -q KinoHDProPlus-project-v1.1.2.zip
-          find . -maxdepth 3 -type f | head -80
       - name: Build debug APK
-        run: gradle -p KinoHDProPlus-v1.1 assembleDebug
+        working-directory: KinoHDProPlus-v1.1
+        run: gradle clean assembleDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
