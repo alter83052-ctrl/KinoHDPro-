@@ -1,35 +1,232 @@
 package com.kinhdpro.plus;
-import android.app.*;import android.content.*;import android.graphics.Color;import android.graphics.Typeface;import android.graphics.drawable.GradientDrawable;import android.net.Uri;import android.os.Bundle;import android.text.InputType;import android.view.*;import android.webkit.*;import android.widget.*;import org.json.*;import java.util.*;
-public class MainActivity extends Activity{
-private static final int BG=0xFF090B12,PANEL=0xFF151925,PANEL2=0xFF202638,WHITE=0xFFF4F6FC,MUTED=0xFF9AA4B8,ACCENT=0xFFE50945;
-private android.content.SharedPreferences prefs;private LinearLayout root,content,nav;private WebView web;private ProgressBar pageProgress;private EditText searchInput;private String currentUrl="https://hdrezka.ag/",tab="Главная";private ArrayList<String> mirrors=new ArrayList<>();private int mirrorIndex=0,retryCount=0;private boolean retryPending=false;
-@Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("kino_hd_pro_plus",MODE_PRIVATE);currentUrl=prefs.getString("last_url",currentUrl);loadMirrors();buildShell();showHome();}
-private void loadMirrors(){mirrors.clear();for(String x:prefs.getString("mirrors","https://hdrezka.ag/").split("\\n")){String s=x.trim();if(s.startsWith("https://")&&!mirrors.contains(s))mirrors.add(s);}if(mirrors.isEmpty())mirrors.add("https://hdrezka.ag/");}
-private void saveMirrors(){prefs.edit().putString("mirrors",android.text.TextUtils.join("\n",mirrors)).apply();}
-private int dp(float x){return(int)(x*getResources().getDisplayMetrics().density+.5f);}private GradientDrawable shape(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
-private TextView text(String s,int z,int c,boolean b){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(b)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
-private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextColor(WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL2));return b;}
-private void buildShell(){root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);setContentView(root);LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(16),dp(10),dp(12),dp(10));LinearLayout brand=new LinearLayout(this);brand.addView(text("KINO",23,WHITE,true));brand.addView(text(" HD+",23,ACCENT,true));top.addView(brand,new LinearLayout.LayoutParams(0,-2,1));Button zm=button("−");zm.setTextSize(20);zm.setOnClickListener(v->{if(web!=null)web.zoomOut();});top.addView(zm);Button zp=button("+");zp.setTextSize(20);zp.setOnClickListener(v->{if(web!=null)web.zoomIn();});top.addView(zp);Button re=button("↻");re.setTextSize(20);re.setOnClickListener(v->{if(web!=null)web.reload();});top.addView(re);Button f=button("♡");f.setTextSize(24);f.setOnClickListener(v->toggleFavorite());top.addView(f);Button p=button("▶");p.setOnClickListener(v->openExternalPlayer());top.addView(p);root.addView(top);LinearLayout searchRow=new LinearLayout(this);searchRow.setGravity(Gravity.CENTER_VERTICAL);searchRow.setPadding(dp(12),dp(4),dp(12),dp(8));searchInput=new EditText(this);searchInput.setSingleLine(true);searchInput.setTextColor(WHITE);searchInput.setHintTextColor(MUTED);searchInput.setHint("Название фильма или сериала");searchInput.setTextSize(15);searchInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);searchInput.setPadding(dp(13),dp(9),dp(10),dp(9));searchInput.setBackground(shape(PANEL,12));searchRow.addView(searchInput,new LinearLayout.LayoutParams(0,dp(46),1));Button searchButton=button("Найти");searchButton.setTextSize(14);searchButton.setOnClickListener(v->searchCatalog());LinearLayout.LayoutParams searchButtonLp=new LinearLayout.LayoutParams(-2,dp(46));searchButtonLp.leftMargin=dp(7);searchRow.addView(searchButton,searchButtonLp);searchInput.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){searchCatalog();return true;}return false;});root.addView(searchRow);pageProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pageProgress.setMax(100);pageProgress.setProgress(0);pageProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));pageProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(PANEL));root.addView(pageProgress,new LinearLayout.LayoutParams(-1,dp(3)));content=new LinearLayout(this);content.setOrientation(1);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));nav=new LinearLayout(this);nav.setGravity(Gravity.CENTER);nav.setPadding(dp(4),dp(5),dp(4),dp(7));nav.setBackgroundColor(PANEL);addNav("⌂","Главная",()->showHome());addNav("♡","Избранное",()->showSaved("favorites"));addNav("◷","История",()->showSaved("history"));addNav("⚙","Настройки",()->showSettings());root.addView(nav);}
-private void addNav(String i,String n,Runnable r){Button b=button(i+"\n"+n);b.setTextSize(11);b.setMinWidth(0);b.setOnClickListener(v->r.run());nav.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
-private void header(String a,String b){LinearLayout h=new LinearLayout(this);h.setOrientation(1);h.setPadding(dp(18),dp(10),dp(18),dp(12));h.addView(text(a,24,WHITE,true));TextView sub=text(b,11,MUTED,true);sub.setPadding(0,dp(4),0,0);h.addView(sub);content.addView(h);}
-private void showHome(){tab="Главная";content.removeAllViews();header("Смотри больше","КАТАЛОГ • ОНЛАЙН-ПРОСМОТР");if(web==null){web=new WebView(this);web.setBackgroundColor(BG);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setMediaPlaybackRequiresUserGesture(true);s.setSupportZoom(true);s.setBuiltInZoomControls(true);s.setDisplayZoomControls(false);s.setTextZoom(120);s.setLoadWithOverviewMode(false);s.setUseWideViewPort(true);web.setInitialScale(110);s.setSupportMultipleWindows(false);web.setWebChromeClient(new WebChromeClient(){@Override public void onProgressChanged(WebView view,int progress){pageProgress.setProgress(progress);pageProgress.setVisibility(progress>=100?View.GONE:View.VISIBLE);}});web.setDownloadListener((u,ua,cd,mime,len)->Toast.makeText(this,"Загрузка файлов отключена",Toast.LENGTH_SHORT).show());web.setWebViewClient(new WebViewClient(){
-@Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap icon){currentUrl=u;retryPending=false;prefs.edit().putString("last_url",u).apply();for(int i=0;i<mirrors.size();i++)if(host(mirrors.get(i)).equals(host(u)))mirrorIndex=i;}
-@Override public void onPageFinished(WebView v,String u){currentUrl=u;retryCount=0;addHistory(v.getTitle(),u);}
-@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){String sc=r.getUrl().getScheme();if("http".equals(sc)||"https".equals(sc))return false;try{startActivity(new Intent(Intent.ACTION_VIEW,r.getUrl()));}catch(Exception ignored){}return true;}
-@Override public void onReceivedError(WebView v,WebResourceRequest r,WebResourceError e){if(r.isForMainFrame())tryNextMirror();}
-@Override public void onReceivedHttpError(WebView v,WebResourceRequest r,WebResourceResponse e){if(r.isForMainFrame()&&e.getStatusCode()>=500)tryNextMirror();}
-});}if(web.getParent()!=null)((ViewGroup)web.getParent()).removeView(web);content.addView(web,new LinearLayout.LayoutParams(-1,-1));if(web.getUrl()==null)web.loadUrl(currentUrl);else if(!web.getUrl().equals(currentUrl))web.loadUrl(currentUrl);}
-private void searchCatalog(){String q=searchInput==null?"":searchInput.getText().toString().trim();if(q.isEmpty()){Toast.makeText(this,"Введи название фильма или сериала",Toast.LENGTH_SHORT).show();return;}try{Uri old=Uri.parse(currentUrl);Uri target=old.buildUpon().encodedPath("/search/").clearQuery().fragment(null).appendQueryParameter("do","search").appendQueryParameter("subaction","search").appendQueryParameter("story",q).build();currentUrl=target.toString();if(web!=null)web.loadUrl(currentUrl);else showHome();((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(searchInput.getWindowToken(),0);}catch(Exception e){Toast.makeText(this,"Не удалось выполнить поиск",Toast.LENGTH_SHORT).show();}}
-private String host(String u){try{return Uri.parse(u).getHost()==null?u:Uri.parse(u).getHost();}catch(Exception e){return u;}}
-private void tryNextMirror(){if(retryPending||mirrors.size()<2||retryCount>=mirrors.size()-1)return;retryPending=true;retryCount++;mirrorIndex=(mirrorIndex+1)%mirrors.size();Uri old=Uri.parse(currentUrl);String path=old.getEncodedPath();if(path==null||path.isEmpty())path="/";String q=old.getEncodedQuery();String next=mirrors.get(mirrorIndex);String target=next.replaceAll("/+$","")+path+(q==null?"":"?"+q);web.postDelayed(()->{Toast.makeText(this,"Пробуем зеркало "+host(next),Toast.LENGTH_SHORT).show();web.loadUrl(target);},500);}
-private JSONArray data(String k){try{return new JSONArray(prefs.getString(k,"[]"));}catch(Exception e){return new JSONArray();}}
-private void toggleFavorite(){if(web==null)return;String title=web.getTitle();if(title==null||title.isEmpty())title="Без названия";JSONArray a=data("favorites"),out=new JSONArray();boolean removed=false;for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;if(currentUrl.equals(o.optString("url"))){removed=true;continue;}out.put(o);}if(!removed){JSONObject o=new JSONObject();try{o.put("title",title);o.put("url",currentUrl);out.put(o);}catch(Exception ignored){}}prefs.edit().putString("favorites",out.toString()).apply();Toast.makeText(this,removed?"Удалено из избранного":"Добавлено в избранное",Toast.LENGTH_SHORT).show();}
-private void addHistory(String title,String url){if(url==null||!url.startsWith("http"))return;JSONArray a=data("history"),out=new JSONArray();try{JSONObject o=new JSONObject();o.put("title",title==null||title.isEmpty()?"Просмотр":title);o.put("url",url);out.put(o);for(int i=0;i<a.length()&&i<99;i++){JSONObject x=a.optJSONObject(i);if(x!=null&&!url.equals(x.optString("url")))out.put(x);}prefs.edit().putString("history",out.toString()).apply();}catch(Exception ignored){}}
-private void showSaved(String k){tab=k.equals("favorites")?"Избранное":"История";content.removeAllViews();header(tab,"СОХРАНЁННЫЕ ПОЗИЦИИ");ScrollView sc=new ScrollView(this);LinearLayout list=new LinearLayout(this);list.setOrientation(1);list.setPadding(dp(14),0,dp(14),dp(16));JSONArray a=data(k);if(a.length()==0)list.addView(text(k.equals("favorites")?"Пока ничего не добавлено. Нажми ♡ на открытой странице.":"Здесь появятся недавно открытые страницы.",14,MUTED,false));for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o==null)continue;String title=o.optString("title","Без названия"),url=o.optString("url","");LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(14),dp(13),dp(14),dp(13));card.setBackground(shape(PANEL,14));card.addView(text(title,16,WHITE,true));TextView sub=text(host(url),12,MUTED,false);sub.setPadding(0,dp(5),0,0);card.addView(sub);card.setOnClickListener(v->{currentUrl=url;showHome();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(9);list.addView(card,lp);}sc.addView(list);content.addView(sc,new LinearLayout.LayoutParams(-1,-1));}
-private void showSettings(){tab="Настройки";content.removeAllViews();header("Настройки","ИСТОЧНИКИ И ВОСПРОИЗВЕДЕНИЕ");ScrollView sc=new ScrollView(this);LinearLayout box=new LinearLayout(this);box.setOrientation(1);box.setPadding(dp(16),0,dp(16),dp(20));box.addView(text("Адрес каталога",16,WHITE,true));EditText home=new EditText(this);home.setSingleLine(true);home.setTextColor(WHITE);home.setHintTextColor(MUTED);home.setHint("https://example.com/");home.setText(mirrors.get(0));home.setInputType(InputType.TYPE_TEXT_VARIATION_URI);home.setPadding(dp(12),dp(8),dp(12),dp(8));home.setBackground(shape(PANEL,10));box.addView(home);Button open=button("Открыть адрес");open.setOnClickListener(v->{String u=home.getText().toString().trim();if(u.startsWith("https://")){currentUrl=u;if(!mirrors.contains(u)){mirrors.add(0,u);saveMirrors();}mirrorIndex=0;retryCount=0;if(web!=null)web.loadUrl(u);showHome();}else Toast.makeText(this,"Нужен HTTPS-адрес",Toast.LENGTH_SHORT).show();});box.addView(open);TextView mt=text("Список зеркал",16,WHITE,true);mt.setPadding(0,dp(22),0,dp(4));box.addView(mt);box.addView(text("Один HTTPS-адрес на строку. При ошибке основного адреса приложение попробует следующий.",12,MUTED,false));EditText edit=new EditText(this);edit.setTextColor(WHITE);edit.setHintTextColor(MUTED);edit.setGravity(Gravity.TOP|Gravity.START);edit.setMinLines(4);edit.setText(android.text.TextUtils.join("\n",mirrors));edit.setPadding(dp(12),dp(10),dp(12),dp(10));edit.setBackground(shape(PANEL,10));box.addView(edit);Button save=button("Сохранить зеркала");save.setOnClickListener(v->{ArrayList<String> next=new ArrayList<>();for(String line:edit.getText().toString().split("\\n")){String x=line.trim();if(x.startsWith("https://")&&!next.contains(x))next.add(x);}if(next.isEmpty()){Toast.makeText(this,"Добавь хотя бы один HTTPS-адрес",Toast.LENGTH_SHORT).show();return;}mirrors=next;saveMirrors();mirrorIndex=0;retryCount=0;Toast.makeText(this,"Сохранено",Toast.LENGTH_SHORT).show();});box.addView(save);TextView ext=text("Внешний плеер",16,WHITE,true);ext.setPadding(0,dp(22),0,dp(5));box.addView(ext);box.addView(text("Кнопка ▶ передаёт обнаруженный HTML5 video URL установленному плееру. Если прямой адрес недоступен, можно открыть страницу в браузере.",12,MUTED,false));Button clear=button("Очистить историю");clear.setOnClickListener(v->{prefs.edit().remove("history").apply();Toast.makeText(this,"История очищена",Toast.LENGTH_SHORT).show();});LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.topMargin=dp(18);box.addView(clear,cp);sc.addView(box);content.addView(sc,new LinearLayout.LayoutParams(-1,-1));}
-private void openExternalPlayer(){if(web==null)return;web.evaluateJavascript("(function(){var v=document.querySelector('video');return v?(v.currentSrc||v.src||''):'';})()",value->{String u=value==null?"":value;if(u.length()>1&&u.startsWith("\\\"")&&u.endsWith("\\\""))u=u.substring(1,u.length()-1);u=u.replace("\\\\u003d","=").replace("\\\\u0026","&").replace("\\\\/","/");if(u.isEmpty()||u.equals("null")){new AlertDialog.Builder(this).setTitle("Внешний плеер").setMessage("Страница не предоставила прямой адрес видео. Открыть страницу в браузере?").setNegativeButton("Отмена",null).setPositiveButton("Открыть",(d,w)->openBrowser()).show();return;}try{Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.parse(u),u.toLowerCase().contains(".m3u8")?"application/x-mpegURL":"video/*");startActivity(Intent.createChooser(i,"Выбрать плеер"));}catch(Exception e){Toast.makeText(this,"Совместимый плеер не найден",Toast.LENGTH_SHORT).show();}});}
-private void openBrowser(){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(currentUrl)));}catch(Exception ignored){}}
-@Override protected void onSaveInstanceState(Bundle o){super.onSaveInstanceState(o);o.putString("url",currentUrl);}
-@Override public void onBackPressed(){if(web!=null&&tab.equals("Главная")&&web.canGoBack()){web.goBack();return;}if(!tab.equals("Главная")){showHome();return;}super.onBackPressed();}
-@Override protected void onDestroy(){if(web!=null)web.destroy();super.onDestroy();}
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+public class MainActivity extends Activity {
+    private static final String HOME = "https://hdrezka.ag/";
+    private static final int BG = Color.rgb(10, 12, 18);
+    private static final int BAR = Color.rgb(20, 24, 34);
+    private static final int ACCENT = Color.rgb(229, 9, 69);
+
+    private FrameLayout root;
+    private LinearLayout toolbar;
+    private WebView web;
+    private ProgressBar progress;
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private int savedSystemUi;
+    private float zoom = 1.0f;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        buildScreen();
+        setupWebView();
+        String url = state == null ? HOME : state.getString("url", HOME);
+        web.loadUrl(url);
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(10));
+        return d;
+    }
+
+    private int dp(float value) {
+        return (int)(value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private Button control(String label, int size) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(size);
+        b.setTextColor(Color.WHITE);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setMinWidth(dp(42));
+        b.setPadding(dp(4), 0, dp(4), 0);
+        b.setBackground(rounded(BAR));
+        return b;
+    }
+
+    private void buildScreen() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        setContentView(root);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+
+        toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(7), dp(5), dp(7), dp(5));
+        toolbar.setBackgroundColor(BG);
+
+        TextView logo = new TextView(this);
+        logo.setText("KINO HD");
+        logo.setTextSize(17);
+        logo.setTextColor(Color.WHITE);
+        logo.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        logo.setPadding(dp(5), 0, dp(8), 0);
+        toolbar.addView(logo, new LinearLayout.LayoutParams(0, dp(44), 1));
+
+        Button back = control("‹", 29);
+        back.setOnClickListener(v -> { if (web != null && web.canGoBack()) web.goBack(); else web.loadUrl(HOME); });
+        toolbar.addView(back, new LinearLayout.LayoutParams(dp(43), dp(42)));
+
+        Button zoomOut = control("−", 22);
+        zoomOut.setOnClickListener(v -> changeZoom(-0.1f));
+        LinearLayout.LayoutParams zp = new LinearLayout.LayoutParams(dp(43), dp(42));
+        zp.leftMargin = dp(4);
+        toolbar.addView(zoomOut, zp);
+
+        Button zoomIn = control("+", 22);
+        zoomIn.setOnClickListener(v -> changeZoom(0.1f));
+        LinearLayout.LayoutParams zip = new LinearLayout.LayoutParams(dp(43), dp(42));
+        zip.leftMargin = dp(4);
+        toolbar.addView(zoomIn, zip);
+
+        Button refresh = control("↻", 23);
+        refresh.setOnClickListener(v -> { if (web != null) web.reload(); });
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(43), dp(42));
+        rp.leftMargin = dp(4);
+        toolbar.addView(refresh, rp);
+
+        page.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
+
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        progress.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        progress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(BAR));
+        page.addView(progress, new LinearLayout.LayoutParams(-1, dp(2)));
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        page.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+    }
+
+    private void setupWebView() {
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setTextZoom(110);
+        s.setDefaultTextEncodingName("UTF-8");
+        CookieManager cookies = CookieManager.getInstance();
+        cookies.setAcceptCookie(true);
+        cookies.setAcceptThirdPartyCookies(web, true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                String scheme = uri.getScheme();
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, uri)); }
+                catch (Exception e) { Toast.makeText(MainActivity.this, "Не удалось открыть ссылку", Toast.LENGTH_SHORT).show(); }
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override public void onProgressChanged(WebView view, int value) {
+                progress.setProgress(value);
+                progress.setVisibility(value >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullscreenView != null) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreenView = view;
+                fullscreenCallback = callback;
+                savedSystemUi = getWindow().getDecorView().getSystemUiVisibility();
+                toolbar.setVisibility(View.GONE);
+                progress.setVisibility(View.GONE);
+                view.setBackgroundColor(Color.BLACK);
+                root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+                getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN |
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                );
+            }
+
+            @Override public void onHideCustomView() {
+                hideFullscreen();
+            }
+        });
+    }
+
+    private void hideFullscreen() {
+        if (fullscreenView == null) return;
+        root.removeView(fullscreenView);
+        fullscreenView = null;
+        if (fullscreenCallback != null) {
+            fullscreenCallback.onCustomViewHidden();
+            fullscreenCallback = null;
+        }
+        toolbar.setVisibility(View.VISIBLE);
+        getWindow().getDecorView().setSystemUiVisibility(savedSystemUi);
+    }
+
+    private void changeZoom(float delta) {
+        zoom = Math.max(0.7f, Math.min(1.6f, zoom + delta));
+        web.evaluateJavascript("(function(){document.documentElement.style.zoom='" + zoom + "';})()", null);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        if (web != null && web.getUrl() != null) out.putString("url", web.getUrl());
+    }
+
+    @Override public void onBackPressed() {
+        if (fullscreenView != null) { hideFullscreen(); return; }
+        if (web != null && web.canGoBack()) { web.goBack(); return; }
+        super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        if (web != null) {
+            web.stopLoading();
+            web.destroy();
+            web = null;
+        }
+        super.onDestroy();
+    }
 }
